@@ -1,0 +1,97 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --background: 41 38% 97%; /* #FBF9F5 */
+  --foreground: 160 6% 17%; /* #292F2D */
+  --card: 0 0% 100%;
+  --card-foreground: 160 6% 17%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 160 6% 17%;
+  --primary: 173 68% 29%; /* #187D70 */
+  --primary-foreground: 0 0% 100%;
+  --secondary: 144 38% 94%; /* #EAF6EF */
+  --secondary-foreground: 160 6% 17%;
+  --muted: 40 25% 94%;
+  --muted-foreground: 140 5% 52%; /* #828B84 */
+  --accent: 14 70% 84%; /* #F5C9B8 */
+  --accent-foreground: 160 6% 17%;
+  --destructive: 4 62% 50%;
+  --destructive-foreground: 0 0% 100%;
+  --border: 45 20% 91%; /* #EEECE5 */
+  --input: 45 18% 87%;
+  --ring: 173 68% 29%;
+  --radius: 0.875rem;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    background-color: hsl(var(--background));
+    color: hsl(var(--foreground));
+    line-height: 1.6;
+    letter-spacing: -0.003em;
+    text-rendering: optimizeLegibility;
+  }
+  h1, h2, h3, h4 {
+    letter-spacing: -0.02em;
+    line-height: 1.2;
+  }
+  ::selection {
+    background: #d7ede2;
+  }
+  :focus-visible {
+    outline: 2px solid #187d70;
+    outline-offset: 2px;
+  }
+  select, input, textarea, button {
+    font-family: inherit;
+  }
+  input[type="date"] {
+    min-height: 2.75rem;
+    display: flex;
+    align-items: center;
+    min-width: 0;
+  }
+  input[type="date"]::-webkit-datetime-edit {
+    padding: 0;
+    color: inherit;
+  }
+  input[type="date"]::-webkit-calendar-picker-indicator {
+    cursor: pointer;
+    opacity: 0.55;
+    padding: 4px;
+    margin-right: -4px;
+    border-radius: 8px;
+    transition: opacity 0.15s, background-color 0.15s;
+  }
+  input[type="date"]::-webkit-calendar-picker-indicator:hover {
+    opacity: 1;
+    background-color: #eaf6ef;
+  }
+  input[type="checkbox"] {
+    accent-color: #187d70;
+  }
+}
+
+/* Softer weights: headings should feel friendly, not shouty */
+.font-bold { font-weight: 650; }
+.font-semibold { font-weight: 600; }
+.font-medium { font-weight: 500; }
+
+/* Skeleton shimmer */
+.skeleton {
+  background: linear-gradient(90deg, #f1eee7 0%, #f8f6f1 50%, #f1eee7 100%);
+  background-size: 800px 100%;
+  animation: shimmer 1.5s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

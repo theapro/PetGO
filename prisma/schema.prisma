@@ -1,0 +1,1063 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  USER
+  MODERATOR
+  ADMIN
+  SUPER_ADMIN
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+  FLAGGED
+}
+
+enum AccountMode {
+  OWNER
+  SITTER
+}
+
+enum VerificationStatus {
+  UNVERIFIED
+  PENDING
+  UNDER_REVIEW
+  VERIFIED
+  REJECTED
+  RESUBMISSION_REQUIRED
+}
+
+enum VerificationDocKind {
+  ID_FRONT
+  ID_BACK
+  SELFIE
+  CERTIFICATE
+}
+
+enum PetSpecies {
+  DOG
+  CAT
+  BIRD
+  RABBIT
+  OTHER
+}
+
+enum PetSize {
+  SMALL
+  MEDIUM
+  LARGE
+}
+
+enum PriceUnit {
+  PER_DAY
+  PER_NIGHT
+  PER_VISIT
+  PER_WALK
+}
+
+enum CancellationPolicy {
+  FLEXIBLE
+  MODERATE
+  STRICT
+}
+
+enum ListingStatus {
+  DRAFT
+  PENDING_REVIEW
+  PUBLISHED
+  PAUSED
+  REJECTED
+  HIDDEN
+  ARCHIVED
+}
+
+enum CareRequestStatus {
+  OPEN
+  IN_DISCUSSION
+  FILLED
+  CANCELLED
+  EXPIRED
+}
+
+enum CareResponseStatus {
+  PENDING
+  SHORTLISTED
+  DECLINED
+  ACCEPTED
+}
+
+enum HandoverType {
+  AT_SITTER
+  AT_OWNER
+  PICKUP
+}
+
+enum BookingStatus {
+  REQUESTED
+  ACCEPTED
+  CONTRACT_PENDING
+  CONFIRMED
+  DECLINED
+  CANCELLED
+  IN_PROGRESS
+  COMPLETED
+  DISPUTED
+}
+
+enum ContractStatus {
+  DRAFT
+  SENT
+  OWNER_ACCEPTED
+  SITTER_ACCEPTED
+  FULLY_SIGNED
+  DECLINED
+  EXPIRED
+  SUPERSEDED
+  CANCELLED
+}
+
+enum LegalDocStatus {
+  DRAFT
+  UNDER_REVIEW
+  APPROVED
+  PUBLISHED
+  ARCHIVED
+}
+
+enum SignMethod {
+  ACCOUNT_ACCEPTANCE
+  PHONE_OTP
+  QUALIFIED_ESIGNATURE
+}
+
+enum PaymentProvider {
+  DEMO_SANDBOX
+  PAYME
+  CLICK
+}
+
+enum PaymentStatus {
+  PENDING
+  AUTHORIZED
+  PAID_DEMO
+  PAID
+  REFUNDED_DEMO
+  FAILED
+}
+
+enum ReviewStatus {
+  VISIBLE
+  HIDDEN
+  REMOVED
+}
+
+enum ReportTargetType {
+  USER
+  LISTING
+  REVIEW
+  MESSAGE
+  BOOKING
+}
+
+enum ReportStatus {
+  OPEN
+  IN_REVIEW
+  RESOLVED
+  ESCALATED
+  DISMISSED
+}
+
+model User {
+  id            String      @id @default(cuid())
+  email         String?     @unique
+  phone         String?     @unique
+  passwordHash  String?
+  fullName      String
+  avatarUrl     String?
+  city          String      @default("Toshkent")
+  district      String?
+  language      String      @default("uz")
+  timezone      String      @default("Asia/Tashkent")
+  role          UserRole    @default(USER)
+  status        UserStatus  @default(ACTIVE)
+  activeMode    AccountMode @default(OWNER)
+  isDemo        Boolean     @default(false)
+  demoKey       String?     @unique
+  emailVerified Boolean     @default(false)
+  phoneVerified Boolean     @default(false)
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+  deletedAt     DateTime?
+
+  sessions                Session[]
+  ownerProfile            OwnerProfile?
+  sitterProfile           SitterProfile?
+  pets                    Pet[]
+  careRequests            OwnerCareRequest[]
+  careRequestResponses    CareRequestResponse[]
+  bookingsAsOwner         Booking[]                 @relation("OwnerBookings")
+  bookingsAsSitter        Booking[]                 @relation("SitterBookings")
+  bookingStatusChanges    BookingStatusHistory[]
+  payments                Payment[]
+  conversationMemberships ConversationParticipant[]
+  sentMessages            Message[]
+  reviewsWritten          Review[]                  @relation("ReviewsAuthored")
+  reviewsReceived         Review[]                  @relation("ReviewsReceived")
+  favorites               Favorite[]
+  notifications           Notification[]
+  reportsFiled            Report[]                  @relation("ReportsFiled")
+  reportsAssigned         Report[]                  @relation("ReportsAssigned")
+  moderationActions       ModerationAction[]
+  auditLogs               AdminAuditLog[]
+  verificationsReviewed   SitterVerification[]      @relation("VerificationReviewer")
+  listingsModerated       ServiceListing[]          @relation("ListingModerator")
+  supportTickets          SupportTicket[]
+  capabilities            UserCapability[]
+  emergencyContacts       EmergencyContact[]
+  consents                UserConsent[]
+  privacyRequests         PrivacyRequest[]
+  blocksMade              UserBlock[]               @relation("BlocksMade")
+  blocksReceived          UserBlock[]               @relation("BlocksReceived")
+  incidentsReported       IncidentReport[]
+  contractAcceptances     ContractAcceptance[]
+
+  @@index([role, status])
+  @@index([isDemo])
+}
+
+model Session {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String    @unique
+  csrfToken String
+  ipAddress String?
+  userAgent String?
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model OwnerProfile {
+  id                    String   @id @default(cuid())
+  userId                String   @unique
+  bio                   String?
+  addressDistrict       String?
+  emergencyContactName  String?
+  emergencyContactPhone String?
+  preferredCareNotes    String?
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model SitterProfile {
+  id                 String             @id @default(cuid())
+  userId             String             @unique
+  headline           String?
+  bio                String?
+  yearsExperience    Int                @default(0)
+  city               String             @default("Toshkent")
+  district           String?
+  serviceRadiusKm    Int                @default(5)
+  homeType           String?
+  hasYard            Boolean            @default(false)
+  hasOwnPets         Boolean            @default(false)
+  acceptsPetTypes    PetSpecies[]
+  acceptsPetSizes    PetSize[]
+  houseRules         String?
+  referencesText     String?
+  verificationStatus VerificationStatus @default(UNVERIFIED)
+  isFeatured         Boolean            @default(false)
+  averageRating      Float              @default(0)
+  reviewCount        Int                @default(0)
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  user         User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  verification SitterVerification?
+  listings     ServiceListing[]
+  favoritedBy  Favorite[]
+
+  @@index([city, district, verificationStatus])
+}
+
+model SitterVerification {
+  id                   String             @id @default(cuid())
+  sitterProfileId      String             @unique
+  status               VerificationStatus @default(UNVERIFIED)
+  legalFullName        String?
+  documentType         String?
+  documentNumberMasked String?
+  selfieSubmitted      Boolean            @default(false)
+  addressConfirmed     Boolean            @default(false)
+  reviewerId           String?
+  reviewNotes          String?
+  submittedAt          DateTime?
+  reviewedAt           DateTime?
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
+
+  sitterProfile SitterProfile          @relation(fields: [sitterProfileId], references: [id], onDelete: Cascade)
+  reviewer      User?                  @relation("VerificationReviewer", fields: [reviewerId], references: [id], onDelete: SetNull)
+  documents     VerificationDocument[]
+}
+
+model VerificationDocument {
+  id               String              @id @default(cuid())
+  verificationId   String
+  kind             VerificationDocKind
+  storageKey       String
+  originalFilename String
+  mimeType         String
+  sizeBytes        Int
+  uploadedById     String
+  createdAt        DateTime            @default(now())
+
+  verification SitterVerification @relation(fields: [verificationId], references: [id], onDelete: Cascade)
+
+  @@index([verificationId])
+}
+
+model Pet {
+  id                     String     @id @default(cuid())
+  ownerId                String
+  name                   String
+  species                PetSpecies
+  breed                  String?
+  ageMonths              Int?
+  birthDate              DateTime?
+  size                   PetSize    @default(MEDIUM)
+  weightKg               Float?
+  photoUrl               String?
+  temperament            String?
+  feedingInstructions    String?
+  healthNotes            String?
+  medicationInstructions String?
+  allergies              String?
+  vaccinations           String?
+  behaviorRisks          String?
+  emergencyVetName       String?
+  emergencyVetPhone      String?
+  isArchived             Boolean    @default(false)
+  createdAt              DateTime   @default(now())
+  updatedAt              DateTime   @updatedAt
+
+  owner    User         @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  bookings BookingPet[]
+
+  @@index([ownerId, isArchived])
+}
+
+model ServiceCategory {
+  id            String   @id @default(cuid())
+  slug          String   @unique
+  nameUz        String
+  nameRu        String?
+  nameEn        String?
+  descriptionUz String?
+  icon          String   @default("paw")
+  isActive      Boolean  @default(true)
+  sortOrder     Int      @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  listings     ServiceListing[]
+  careRequests OwnerCareRequest[]
+}
+
+model AnimalType {
+  id        String     @id @default(cuid())
+  slug      String     @unique
+  species   PetSpecies @unique
+  nameUz    String
+  isActive  Boolean    @default(true)
+  sortOrder Int        @default(0)
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+}
+
+model ServiceListing {
+  id                 String             @id @default(cuid())
+  sitterProfileId    String
+  categoryId         String
+  title              String
+  description        String
+  city               String             @default("Toshkent")
+  district           String
+  pricePerUnitUzs    Int
+  priceUnit          PriceUnit          @default(PER_DAY)
+  capacity           Int                @default(2)
+  acceptedSpecies    PetSpecies[]
+  acceptedSizes      PetSize[]
+  cancellationPolicy CancellationPolicy @default(MODERATE)
+  terms              String?
+  status             ListingStatus      @default(DRAFT)
+  moderationReason   String?
+  moderatedById      String?
+  moderatedAt        DateTime?
+  isDemo             Boolean            @default(false)
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  sitterProfile       SitterProfile         @relation(fields: [sitterProfileId], references: [id], onDelete: Cascade)
+  category            ServiceCategory       @relation(fields: [categoryId], references: [id])
+  moderatedBy         User?                 @relation("ListingModerator", fields: [moderatedById], references: [id], onDelete: SetNull)
+  photos              ListingPhoto[]
+  availability        ListingAvailability[]
+  bookings            Booking[]
+  careRequestResponses CareRequestResponse[]
+
+  @@index([status, city, district])
+  @@index([sitterProfileId, status])
+  @@index([categoryId])
+}
+
+model ListingPhoto {
+  id        String   @id @default(cuid())
+  listingId String
+  url       String
+  caption   String?
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+
+  listing ServiceListing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  @@index([listingId])
+}
+
+model ListingAvailability {
+  id          String   @id @default(cuid())
+  listingId   String
+  date        DateTime @db.Date
+  isAvailable Boolean  @default(true)
+  note        String?
+  createdAt   DateTime @default(now())
+
+  listing ServiceListing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  @@unique([listingId, date])
+  @@index([listingId, date, isAvailable])
+}
+
+model OwnerCareRequest {
+  id          String            @id @default(cuid())
+  ownerId     String
+  categoryId  String
+  title       String
+  description String
+  petIds      String[]
+  species     PetSpecies
+  city        String            @default("Toshkent")
+  district    String
+  startDate   DateTime          @db.Date
+  endDate     DateTime          @db.Date
+  budgetUzs   Int?
+  status      CareRequestStatus @default(OPEN)
+  isDemo      Boolean           @default(false)
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  owner         User                  @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  category      ServiceCategory       @relation(fields: [categoryId], references: [id])
+  responses     CareRequestResponse[]
+  conversations Conversation[]
+  bookings      Booking[]
+
+  @@index([status, city, district])
+  @@index([ownerId])
+}
+
+model CareRequestResponse {
+  id               String             @id @default(cuid())
+  requestId        String
+  sitterId         String
+  listingId        String?
+  proposedPriceUzs Int
+  message          String
+  status           CareResponseStatus @default(PENDING)
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+
+  request OwnerCareRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  sitter  User             @relation(fields: [sitterId], references: [id], onDelete: Cascade)
+  listing ServiceListing?  @relation(fields: [listingId], references: [id], onDelete: SetNull)
+
+  @@unique([requestId, sitterId])
+}
+
+model Booking {
+  id                  String        @id @default(cuid())
+  bookingNumber       String        @unique
+  ownerId             String
+  sitterId            String
+  listingId           String
+  careRequestId       String?
+  startDate           DateTime      @db.Date
+  endDate             DateTime      @db.Date
+  unitsCount          Int           @default(1)
+  handoverType        HandoverType  @default(AT_SITTER)
+  handoverAddress     String?
+  specialInstructions String?
+  selectedAddOns      Json?
+  status              BookingStatus @default(REQUESTED)
+  cancellationReason  String?
+  cancelledById       String?
+  insurancePackageId  String?
+  insuranceSimulated  Boolean       @default(true)
+  isDemo              Boolean       @default(false)
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
+
+  owner            User                   @relation("OwnerBookings", fields: [ownerId], references: [id])
+  sitter           User                   @relation("SitterBookings", fields: [sitterId], references: [id])
+  listing          ServiceListing         @relation(fields: [listingId], references: [id])
+  careRequest      OwnerCareRequest?      @relation(fields: [careRequestId], references: [id], onDelete: SetNull)
+  insurancePackage InsurancePackage?      @relation(fields: [insurancePackageId], references: [id], onDelete: SetNull)
+  pets             BookingPet[]
+  priceBreakdown   BookingPriceBreakdown?
+  statusHistory    BookingStatusHistory[]
+  payment          Payment?
+  conversations    Conversation[]
+  review           Review?
+  contracts        BookingContract[]
+  incidents        IncidentReport[]
+  checklists       HandoverChecklist[]
+
+  @@index([ownerId, status])
+  @@index([sitterId, status])
+  @@index([listingId, startDate, endDate, status])
+}
+
+model BookingPet {
+  id        String @id @default(cuid())
+  bookingId String
+  petId     String
+
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  pet     Pet     @relation(fields: [petId], references: [id])
+
+  @@unique([bookingId, petId])
+}
+
+model BookingPriceBreakdown {
+  id                         String             @id @default(cuid())
+  bookingId                  String             @unique
+  currency                   String             @default("UZS")
+  unitPriceUzs               Int
+  unitsCount                 Int
+  subtotalUzs                Int
+  addOnsUzs                  Int                @default(0)
+  insuranceUzs               Int                @default(0)
+  ownerFeeRateBps            Int
+  sitterCommissionRateBps    Int
+  ownerServiceFeeUzs         Int
+  platformCommissionUzs      Int
+  sitterPayoutUzs            Int
+  totalPayableUzs            Int
+  cancellationPolicySnapshot CancellationPolicy
+  isDemoTransaction          Boolean            @default(true)
+  createdAt                  DateTime           @default(now())
+
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+}
+
+model BookingStatusHistory {
+  id          String         @id @default(cuid())
+  bookingId   String
+  fromStatus  BookingStatus?
+  toStatus    BookingStatus
+  changedById String
+  reason      String?
+  createdAt   DateTime       @default(now())
+
+  booking   Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  changedBy User    @relation(fields: [changedById], references: [id])
+
+  @@index([bookingId, createdAt])
+}
+
+model Payment {
+  id                String          @id @default(cuid())
+  bookingId         String          @unique
+  userId            String
+  provider          PaymentProvider @default(DEMO_SANDBOX)
+  status            PaymentStatus   @default(PENDING)
+  amountUzs         Int
+  currency          String          @default("UZS")
+  externalReference String?
+  isDemo            Boolean         @default(true)
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+
+  booking Booking        @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  user    User           @relation(fields: [userId], references: [id])
+  events  PaymentEvent[]
+}
+
+model PaymentEvent {
+  id        String   @id @default(cuid())
+  paymentId String
+  eventType String
+  payload   Json
+  createdAt DateTime @default(now())
+
+  payment Payment @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+
+  @@index([paymentId])
+}
+
+model Conversation {
+  id            String   @id @default(cuid())
+  bookingId     String?
+  careRequestId String?
+  subject       String?
+  isDemo        Boolean  @default(false)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  booking      Booking?                  @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+  careRequest  OwnerCareRequest?         @relation(fields: [careRequestId], references: [id], onDelete: SetNull)
+  participants ConversationParticipant[]
+  messages     Message[]
+
+  @@index([bookingId])
+  @@index([careRequestId])
+}
+
+model ConversationParticipant {
+  id             String    @id @default(cuid())
+  conversationId String
+  userId         String
+  lastReadAt     DateTime?
+  createdAt      DateTime  @default(now())
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([conversationId, userId])
+  @@index([userId])
+}
+
+model Message {
+  id             String   @id @default(cuid())
+  conversationId String
+  senderId       String
+  body           String
+  isSystem       Boolean  @default(false)
+  createdAt      DateTime @default(now())
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender       User         @relation(fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, createdAt])
+}
+
+model Review {
+  id               String       @id @default(cuid())
+  bookingId        String       @unique
+  authorId         String
+  targetSitterId   String
+  rating           Int
+  comment          String
+  status           ReviewStatus @default(VISIBLE)
+  moderationReason String?
+  moderatedById    String?
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+
+  booking      Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  author       User    @relation("ReviewsAuthored", fields: [authorId], references: [id])
+  targetSitter User    @relation("ReviewsReceived", fields: [targetSitterId], references: [id])
+
+  @@index([targetSitterId, status])
+}
+
+model Favorite {
+  id              String   @id @default(cuid())
+  userId          String
+  sitterProfileId String
+  createdAt       DateTime @default(now())
+
+  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sitterProfile SitterProfile @relation(fields: [sitterProfileId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, sitterProfileId])
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  type      String
+  title     String
+  body      String
+  linkUrl   String?
+  isRead    Boolean  @default(false)
+  metadata  Json?
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead, createdAt])
+}
+
+model Report {
+  id              String           @id @default(cuid())
+  reporterId      String
+  targetType      ReportTargetType
+  targetId        String
+  reason          String
+  details         String?
+  status          ReportStatus     @default(OPEN)
+  assignedAdminId String?
+  resolutionNote  String?
+  resolvedAt      DateTime?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  reporter      User  @relation("ReportsFiled", fields: [reporterId], references: [id])
+  assignedAdmin User? @relation("ReportsAssigned", fields: [assignedAdminId], references: [id], onDelete: SetNull)
+
+  @@index([status, targetType])
+}
+
+model ModerationAction {
+  id         String   @id @default(cuid())
+  actorId    String
+  entityType String
+  entityId   String
+  action     String
+  reason     String?
+  metadata   Json?
+  createdAt  DateTime @default(now())
+
+  actor User @relation(fields: [actorId], references: [id])
+
+  @@index([entityType, entityId])
+}
+
+model CommissionSetting {
+  id                  String   @id @default(cuid())
+  ownerFeeBps         Int      @default(500)
+  sitterCommissionBps Int      @default(1200)
+  effectiveFrom       DateTime @default(now())
+  isActive            Boolean  @default(true)
+  updatedById         String?
+  notes               String?
+  createdAt           DateTime @default(now())
+
+  @@index([isActive, effectiveFrom])
+}
+
+model InsurancePackage {
+  id               String   @id @default(cuid())
+  slug             String   @unique
+  nameUz           String
+  descriptionUz    String
+  priceUzs         Int
+  coverageLimitUzs Int
+  isSimulatedOnly  Boolean  @default(true)
+  isActive         Boolean  @default(true)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  bookings Booking[]
+}
+
+model PlatformSetting {
+  id          String   @id @default(cuid())
+  key         String   @unique
+  value       Json
+  description String?
+  updatedById String?
+  updatedAt   DateTime @updatedAt
+}
+
+model AdminAuditLog {
+  id         String   @id @default(cuid())
+  actorId    String
+  actorRole  UserRole
+  action     String
+  entityType String
+  entityId   String
+  metadata   Json?
+  ipAddress  String?
+  createdAt  DateTime @default(now())
+
+  actor User @relation(fields: [actorId], references: [id])
+
+  @@index([createdAt])
+  @@index([entityType, entityId])
+}
+
+model SupportTicket {
+  id        String   @id @default(cuid())
+  userId    String?
+  name      String
+  contact   String
+  subject   String
+  message   String
+  status    String   @default("OPEN")
+  createdAt DateTime @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+}
+
+// ---------------------------------------------------------------------------
+// Modes, trust & safety, legal documents and electronic contracts
+// ---------------------------------------------------------------------------
+
+/// Which modes (capabilities) a user may use. Authorization source of truth;
+/// User.activeMode is only the persisted UI preference.
+model UserCapability {
+  id          String      @id @default(cuid())
+  userId      String
+  mode        AccountMode
+  enabledAt   DateTime    @default(now())
+  onboardedAt DateTime?
+  disabledAt  DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, mode])
+}
+
+model EmergencyContact {
+  id        String   @id @default(cuid())
+  userId    String
+  name      String
+  phone     String
+  relation  String?
+  isPrimary Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model UserBlock {
+  id        String   @id @default(cuid())
+  blockerId String
+  blockedId String
+  reason    String?
+  createdAt DateTime @default(now())
+
+  blocker User @relation("BlocksMade", fields: [blockerId], references: [id], onDelete: Cascade)
+  blocked User @relation("BlocksReceived", fields: [blockedId], references: [id], onDelete: Cascade)
+
+  @@unique([blockerId, blockedId])
+  @@index([blockedId])
+}
+
+model IncidentReport {
+  id            String    @id @default(cuid())
+  bookingId     String
+  reporterId    String
+  kind          String
+  severity      String    @default("MEDIUM")
+  isEmergency   Boolean   @default(false)
+  description   String
+  status        String    @default("OPEN")
+  adminDecision String?
+  decidedById   String?
+  decidedAt     DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  booking  Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  reporter User    @relation(fields: [reporterId], references: [id])
+
+  @@index([bookingId, createdAt])
+  @@index([status, isEmergency])
+}
+
+model HandoverChecklist {
+  id            String   @id @default(cuid())
+  bookingId     String
+  phase         String
+  items         Json
+  notes         String?
+  completedById String
+  createdAt     DateTime @default(now())
+
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  @@unique([bookingId, phase])
+}
+
+/// Logs every disclosure of sensitive pet-care information (who, which booking, when).
+model SensitiveAccessLog {
+  id        String   @id @default(cuid())
+  userId    String
+  bookingId String
+  scope     String
+  createdAt DateTime @default(now())
+
+  @@index([bookingId, createdAt])
+}
+
+/// A legal document type (Terms, Privacy, Booking contract...). Content lives in versions.
+model ContractTemplate {
+  id          String   @id @default(cuid())
+  key         String   @unique
+  titleUz     String
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  versions ContractVersion[]
+}
+
+model ContractVersion {
+  id            String         @id @default(cuid())
+  templateId    String
+  versionNumber Int
+  title         String
+  body          String
+  contentHash   String
+  status        LegalDocStatus @default(DRAFT)
+  changeNotes   String?
+  createdById   String?
+  reviewedById  String?
+  approvedAt    DateTime?
+  publishedAt   DateTime?
+  archivedAt    DateTime?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  template  ContractTemplate  @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  contracts BookingContract[]
+  consents  UserConsent[]
+
+  @@unique([templateId, versionNumber])
+  @@index([templateId, status])
+}
+
+model BookingContract {
+  id                String         @id @default(cuid())
+  contractNumber    String         @unique
+  bookingId         String
+  versionNo         Int            @default(1)
+  templateVersionId String
+  status            ContractStatus @default(SENT)
+  isDraftTemplate   Boolean        @default(false)
+  snapshot          Json
+  renderedText      String
+  documentHash      String
+  expiresAt         DateTime
+  fullySignedAt     DateTime?
+  supersededById    String?
+  pdfStorageKey     String?
+  pdfHash           String?
+  createdById       String
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+
+  booking         Booking              @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  templateVersion ContractVersion      @relation(fields: [templateVersionId], references: [id])
+  acceptances     ContractAcceptance[]
+
+  @@unique([bookingId, versionNo])
+  @@index([status, expiresAt])
+}
+
+model ContractAcceptance {
+  id              String      @id @default(cuid())
+  contractId      String
+  userId          String
+  role            AccountMode
+  decision        String      @default("ACCEPTED")
+  contractVersion Int
+  documentHash    String
+  method          SignMethod  @default(ACCOUNT_ACCEPTANCE)
+  otpReference    String?
+  ipAddress       String?
+  userAgent       String?
+  declineReason   String?
+  auditEventId    String?
+  createdAt       DateTime    @default(now())
+
+  contract BookingContract @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  user     User            @relation(fields: [userId], references: [id])
+
+  @@unique([contractId, userId])
+}
+
+model ContractOtp {
+  id         String    @id @default(cuid())
+  userId     String
+  contractId String
+  codeHash   String
+  phone      String
+  attempts   Int       @default(0)
+  expiresAt  DateTime
+  consumedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([userId, contractId])
+}
+
+/// Append-only, hash-chained evidence log (UPDATE/DELETE blocked by DB trigger).
+model ContractAuditLog {
+  id         String   @id @default(cuid())
+  seq        Int      @default(autoincrement())
+  contractId String?
+  bookingId  String?
+  actorId    String?
+  event      String
+  payload    Json?
+  prevHash   String?
+  hash       String
+  createdAt  DateTime @default(now())
+
+  @@index([contractId, seq])
+  @@index([seq])
+}
+
+model UserConsent {
+  id                 String    @id @default(cuid())
+  userId             String
+  purpose            String
+  documentVersionId  String?
+  consentTextVersion String
+  method             String    @default("CHECKBOX")
+  ipAddress          String?
+  grantedAt          DateTime  @default(now())
+  withdrawnAt        DateTime?
+
+  user            User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  documentVersion ContractVersion? @relation(fields: [documentVersionId], references: [id], onDelete: SetNull)
+
+  @@index([userId, purpose])
+}
+
+model PrivacyRequest {
+  id             String    @id @default(cuid())
+  userId         String
+  type           String
+  status         String    @default("OPEN")
+  details        String?
+  resolutionNote String?
+  resolvedById   String?
+  resolvedAt     DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([status, type])
+}

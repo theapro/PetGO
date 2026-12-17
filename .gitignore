@@ -1,0 +1,8 @@
+node_modules/
+.next/
+dist/
+.local/
+storage/private-uploads/
+.env
+*.log
+*.tsbuildinfo
